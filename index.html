@@ -34,13 +34,26 @@ li b{color:var(--slime);font-variant-numeric:tabular-nums}li.bad b{color:var(--b
 .result{background:var(--slime);color:var(--ink);border-radius:12px;padding:16px;margin-top:18px}
 .result .big{font:400 3rem/1 var(--display)}
 textarea{width:100%;box-sizing:border-box;background:var(--card);color:var(--fg);border:0;border-radius:8px;padding:10px;font:500 .9rem var(--body);margin-top:10px;resize:none}
+
+.goal{background:var(--blood);color:var(--ink);border-radius:8px;padding:10px;font-weight:700}
+.meter{display:block;height:7px;background:#ffffff22;border-radius:4px;margin-top:5px;overflow:hidden}.meter u{display:block;height:100%;background:var(--slime)}
+.pick span{flex:1;min-width:0}
+#scene{position:relative;height:120px;background:linear-gradient(#0d0b1c 65%,#3a2f22 65%);border-radius:12px;overflow:hidden;margin-bottom:8px;font-size:1.6rem}
+#crew{position:absolute;left:8px;bottom:18px;display:flex;gap:2px}#crew span{display:inline-block}
+#crew .act{animation:hop .5s 2}#crew .gone{transform:rotate(90deg);opacity:.35}
+#wall{position:absolute;left:58%;bottom:14px;width:10px;height:62px;background:#a9713f;border-radius:3px;transition:height .6s}
+.z{position:absolute;bottom:18px;transition:left 1s linear;animation:shamble .7s infinite alternate}
+#day{position:absolute;top:6px;left:10px;font:400 1rem var(--display);color:var(--slime)}
+.shake{animation:shake .4s 2}
+@keyframes hop{50%{transform:translateY(-22px) rotate(12deg)}}@keyframes shamble{to{transform:rotate(10deg)}}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
 <h1>Doomed Draft</h1>
 <p>The dead are up. How long will your squad last?</p>
-<p class="mute" id="code"></p>
+<p class="mute" id="code"></p><p class="goal" id="goal" hidden></p>
 <div class="slots" id="slots"></div>
 <div id="stage"></div>
 <div class="row"><button class="alt" id="daily">Today's squad</button><button class="alt" id="random">Random spin</button></div>
@@ -185,28 +198,39 @@ function beats(team){const d=days(team),ch=chem(team),ev=team.map(p=>({x:p.n+' '
  const cause=bad?BAD[bad.k]:END[weak[1]][Math.floor(q()*END[weak[1]].length)].replace('{n}',weak[2].n);
  ev.push({d,x:'The horde breaks in. '+cause,bad:true});return{d,ev,mvp,cause}}
 const $=id=>document.getElementById(id);
+let goal=null;
 let code,hand,team,opts,rerolled,timer;
 const today=()=>{const t=new Date();return 'DAY'+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0')+String(t.getFullYear()).slice(2)};
-function start(c){clearInterval(timer);code=c;hand=deal(c);team=[];rerolled=false;opts=hand.main[0];$('code').textContent='Squad code '+c+'. Friends with this code get the same spins.';draw()}
+function start(c){clearInterval(timer);$('goal').hidden=!(goal&&goal.code===c);if(!$('goal').hidden)$('goal').textContent=`A friend lasted ${goal.d} days with these spins. Beat them.`;code=c;hand=deal(c);team=[];rerolled=false;opts=hand.main[0];$('code').textContent='Squad code '+c+'. Friends with this code get the same spins.';draw()}
 function slots(){$('slots').innerHTML=R.map((r,i)=>`<div class="slot${i===team.length?' on':''}"><b>${r}</b>${team[i]?team[i].e+'<br>'+team[i].n:''}</div>`).join('')}
 function draw(){slots();if(team.length===5)return finish();const i=team.length;
- $('stage').innerHTML=`<h2>Pick your ${R[i].toLowerCase()}</h2>`+opts.map((p,k)=>`<button class="pick" data-k="${k}"><i>${p.e}</i><span>${p.n}<small>${p.n+' '+p.l}</small></span></button>`).join('')+`<button class="alt" id="re" ${rerolled?'disabled':''}>${rerolled?'Reroll used':'Reroll these (once per game)'}</button>`;
+ $('stage').innerHTML=`<h2>Pick your ${R[i].toLowerCase()}</h2>`+opts.map((p,k)=>`<button class="pick" data-k="${k}"><i>${p.e}</i><span>${p.n}<small>${p.n+' '+p.l}</small><small>${R[i]} skill ${p.s[i]}/10</small><span class="meter"><u style="width:${p.s[i]*10}%"></u></span></span></button>`).join('')+`<button class="alt" id="re" ${rerolled?'disabled':''}>${rerolled?'Reroll used':'Reroll these (once per game)'}</button>`;
  $('stage').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{team.push(opts[b.dataset.k]);opts=hand.main[team.length];draw()});
  $('re').onclick=()=>{rerolled=true;opts=hand.spare[i];draw()}}
 function beaten(d){let n=0;const h=hand.main;for(const a of h[0])for(const b of h[1])for(const c of h[2])for(const e of h[3])for(const f of h[4])if(days([a,b,c,e,f])<d)n++;return Math.round(n/243*100)}
-function finish(){const r=beats(team);$('stage').innerHTML='<h2>What happened</h2><ol id="log"></ol><div class="row"><button class="alt" id="skip">Skip to the end</button></div><div id="end"></div>';
- let i=0;const add=()=>{const e=r.ev[i++];$('log').insertAdjacentHTML('beforeend',`<li class="${e.bad?'bad':''}"><b>Day ${e.d}</b><span>${e.x}</span></li>`);if(i===r.ev.length){clearInterval(timer);end(r)}};
- add();timer=setInterval(add,1100);$('skip').onclick=()=>{clearInterval(timer);while(i<r.ev.length)add()}}
+function best(){let top=[0,null];for(let x=-1;x<5;x++){const h=hand.main.map((o,i)=>i===x?hand.spare[i]:o);for(const a of h[0])for(const b of h[1])for(const c of h[2])for(const e of h[3])for(const f of h[4]){const t=[a,b,c,e,f],d=days(t);if(d>top[0])top=[d,t]}}return top}
+function scene(r,k){const e=r.ev[k],last=k===r.ev.length-1,p=(k+1)/r.ev.length;$('day').textContent='Day '+e.d;
+ $('wall').style.height=last?'0px':Math.round(62*(1-p*.7))+'px';
+ document.querySelectorAll('.z').forEach((z,j)=>z.style.left=last?(4+j*9)+'%':(100-p*36+j*7)+'%');
+ document.querySelectorAll('#crew span').forEach((c,j)=>{c.classList.toggle('act',!last&&e.x.startsWith(team[j].n+' '));if(last)c.classList.add('gone')});
+ const sc=$('scene');sc.classList.remove('shake');if(e.bad){void sc.offsetWidth;sc.classList.add('shake')}}
+function finish(){const r=beats(team);$('stage').innerHTML=`<h2>What happened</h2><div id="scene" aria-hidden="true"><div id="day"></div><div id="crew">${team.map(p=>`<span>${p.e}</span>`).join('')}</div><div id="wall"></div>${[0,1,2,3,4,5].map(j=>`<span class="z" style="left:${105+j*7}%">🧟</span>`).join('')}</div><ol id="log" reversed></ol><div class="row"><button class="alt" id="skip">Skip to the end</button></div><div id="end"></div>`;
+ let i=0;const add=()=>{const e=r.ev[i++];scene(r,i-1);$('log').insertAdjacentHTML('afterbegin',`<li class="${e.bad?'bad':''}"><b>Day ${e.d}</b><span>${e.x}</span></li>`);if(i===r.ev.length){clearInterval(timer);end(r)}};
+ add();timer=setInterval(add,1600);$('skip').onclick=()=>{clearInterval(timer);while(i<r.ev.length)add()}}
 function end(r){$('skip').remove();const pct=beaten(r.d),word=r.d===1?'day':'days';
- const text=`🧟 Doomed Draft ${code}\nMy squad lasted ${r.d} ${word}\n${team.map(p=>p.e).join('')}\nMVP: ${r.mvp.n}\nCause of doom: ${r.cause}\nCan you beat it?`;
- $('end').innerHTML=`<div class="result"><div class="big">${r.d} ${word}</div><p>Better than ${pct}% of the 243 squads in this code's opening spins.</p><p><b>MVP:</b> ${r.mvp.n}</p></div><textarea id="share" rows="7" readonly aria-label="Your result"></textarea><div class="row"><button id="copy">Copy result</button><button class="alt" id="again">Play again with new characters</button></div>`;
+ const[top,dream]=best(),eff=Math.round(r.d/top*100);
+ const link=location.protocol.startsWith('http')?`\n${location.origin+location.pathname}?c=${code}&beat=${r.d}`:'';
+ const text=`🧟 Doomed Draft ${code}\nMy squad lasted ${r.d} ${word}\n${team.map(p=>p.e).join('')}\nMVP: ${r.mvp.n}\nCause of doom: ${r.cause}\n${eff}% of the best possible squad\nCan you beat it?${link}`;
+ $('end').innerHTML=`<div class="result"><div class="big">${r.d} ${word}</div><p>Better than ${pct}% of the 243 squads in this code's opening spins.</p><p><b>MVP:</b> ${r.mvp.n}</p><p><b>${eff}%</b> of the best possible (${top} ${top===1?'day':'days'}).</p>${goal&&goal.code===code?`<p><b>${r.d>goal.d?'You beat your friend!':r.d===goal.d?'A tie.':'Your friend still wins.'}</b></p>`:''}<details><summary>Show the best squad</summary><p>${dream.map((p,i)=>R[i]+': '+p.n).join('<br>')}</p></details></div><textarea id="share" rows="10" readonly aria-label="Your result"></textarea><div class="row"><button id="copy">Copy challenge</button><button class="alt" id="again">Play again with new characters</button></div>`;
  $('share').value=text;
  $('copy').onclick=()=>{const fail=()=>{$('share').select();$('copy').textContent='Selected, now copy it'};try{navigator.clipboard.writeText(text).then(()=>$('copy').textContent='Copied',fail)}catch(e){fail()}};
  $('again').onclick=()=>$('random').onclick()}
 $('daily').onclick=()=>start(today());
 $('random').onclick=()=>start(Math.random().toString(36).slice(2,8).toUpperCase());
 $('load').onclick=()=>{const v=$('friend').value.trim().toUpperCase();if(v)start(v)};
-start(today());
+const q=new URLSearchParams(location.search),qc=(q.get('c')||'').toUpperCase(),qb=parseInt(q.get('beat'),10);
+if(/^[A-Z0-9]{1,12}$/.test(qc)&&qb>0)goal={code:qc,d:qb};
+start(goal?goal.code:today());
 </script>
 </body>
 </html>
