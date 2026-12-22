@@ -199,10 +199,10 @@ function finish(){const r=beats(team);$('stage').innerHTML='<h2>What happened</h
  add();timer=setInterval(add,1100);$('skip').onclick=()=>{clearInterval(timer);while(i<r.ev.length)add()}}
 function end(r){$('skip').remove();const pct=beaten(r.d),word=r.d===1?'day':'days';
  const text=`🧟 Doomed Draft ${code}\nMy squad lasted ${r.d} ${word}\n${team.map(p=>p.e).join('')}\nMVP: ${r.mvp.n}\nCause of doom: ${r.cause}\nCan you beat it?`;
- $('end').innerHTML=`<div class="result"><div class="big">${r.d} ${word}</div><p>Better than ${pct}% of the 243 squads in this code's opening spins.</p><p><b>MVP:</b> ${r.mvp.n}</p></div><textarea id="share" rows="7" readonly aria-label="Your result"></textarea><div class="row"><button id="copy">Copy result</button><button class="alt" id="again">Draft again</button></div>`;
+ $('end').innerHTML=`<div class="result"><div class="big">${r.d} ${word}</div><p>Better than ${pct}% of the 243 squads in this code's opening spins.</p><p><b>MVP:</b> ${r.mvp.n}</p></div><textarea id="share" rows="7" readonly aria-label="Your result"></textarea><div class="row"><button id="copy">Copy result</button><button class="alt" id="again">Play again with new characters</button></div>`;
  $('share').value=text;
  $('copy').onclick=()=>{const fail=()=>{$('share').select();$('copy').textContent='Selected, now copy it'};try{navigator.clipboard.writeText(text).then(()=>$('copy').textContent='Copied',fail)}catch(e){fail()}};
- $('again').onclick=()=>start(code)}
+ $('again').onclick=()=>$('random').onclick()}
 $('daily').onclick=()=>start(today());
 $('random').onclick=()=>start(Math.random().toString(36).slice(2,8).toUpperCase());
 $('load').onclick=()=>{const v=$('friend').value.trim().toUpperCase();if(v)start(v)};
